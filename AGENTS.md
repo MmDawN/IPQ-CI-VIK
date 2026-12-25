@@ -11,8 +11,7 @@
 
 - **安全**：严禁提交密码、Token、AccessKey、订阅链接或私钥；`rclone`、`known_hosts`、旧证书不写入 `sysupgrade.conf`。
 - **路径**：`WRT-CORE.yml` 执行 `Packages.sh` / `Settings.sh` 时工作目录为 `./wrt/`，引用本仓库文件必须用 `"$GITHUB_WORKSPACE/..."`。
-- **`tailscale`**：禁止用 `UPDATE_PACKAGE` 模糊删除（会误删 `luci-app-tailscale-community`）；替换 feed 包时需连同 `./package/feeds/packages/<name>` 软链一起删除。
-- **`openclash`**：保持注释状态，避免覆盖 feed 自带包。
+- **`tailscale` / `openclash`**：均使用 feed 自带包；禁止用 `UPDATE_PACKAGE` 模糊删除 `tailscale`（会误删 `luci-app-tailscale-community`），替换任意 feed 包时需连同 `./package/feeds/packages/<name>` 软链一起删除。
 
 ## 文件规范
 

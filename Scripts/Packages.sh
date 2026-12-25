@@ -114,16 +114,6 @@ MIGRATE_RUST_PACKAGE_HELPERS() {
 }
 MIGRATE_RUST_PACKAGE_HELPERS
 
-# 精准替换 tailscale 本体，避免 UPDATE_PACKAGE 模糊删除 luci-app-tailscale-community
-UPDATE_TAILSCALE() {
-	rm -rf ./feeds/packages/net/tailscale ./package/feeds/packages/tailscale
-	rm -rf /tmp/openwrt-tailscale
-	git clone --depth=1 --single-branch --branch main "https://github.com/GuNanOvO/openwrt-tailscale.git" /tmp/openwrt-tailscale
-	cp -rf /tmp/openwrt-tailscale/package/tailscale ./package/
-	rm -rf /tmp/openwrt-tailscale
-}
-UPDATE_TAILSCALE
-
 # 引入本地预编译包装的 subconverter-extended
 cp -rf "$GITHUB_WORKSPACE/Scripts/subconverter-extended" ./package/subconverter-extended
 
