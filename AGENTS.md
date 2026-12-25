@@ -17,7 +17,6 @@
 
 - **`Config/GENERAL.txt`**：纯 `CONFIG_PACKAGE_xxx=y`，不加行尾注释。
 - **`Scripts/Settings.sh`**：无 `.sh` 后缀的 `uci-defaults` 需显式 `chmod +x`；改 UCI 前检查 section 存在，动态查找 `name='wan'` 的 firewall zone，`list` 选项用 `delete` + `add_list`。
-- **`Scripts/subconverter-extended/Makefile`**：包装官方预编译 `.ipk`，同时维护 `aarch64_cortex-a53` 与 `x86_64`，保持空 `Build/Configure`/`Build/Compile` 并禁用 `RSTRIP`/`STRIP`。
 
 ## 验证
 

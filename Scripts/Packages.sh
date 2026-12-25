@@ -114,9 +114,6 @@ MIGRATE_RUST_PACKAGE_HELPERS() {
 }
 MIGRATE_RUST_PACKAGE_HELPERS
 
-# 引入本地预编译包装的 subconverter-extended
-cp -rf "$GITHUB_WORKSPACE/Scripts/subconverter-extended" ./package/subconverter-extended
-
 #更新软件包版本
 UPDATE_VERSION() {
 	local PKG_NAME=$1

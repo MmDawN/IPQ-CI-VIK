@@ -110,10 +110,6 @@ while uci -q get "firewall.@zone[$i]" >/dev/null; do
 done
 uci commit firewall
 
-if [ -f /etc/subconverter/pref.toml ]; then
-	sed -i 's/^enable_cache *= *.*/enable_cache = false/' /etc/subconverter/pref.toml
-fi
-
 exit 0
 EOF
 chmod +x ./package/base-files/files/etc/uci-defaults/99-homelab-defaults
