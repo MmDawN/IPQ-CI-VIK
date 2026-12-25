@@ -51,3 +51,69 @@ if [[ "${WRT_TARGET^^}" == *"QUALCOMMAX"* ]]; then
 		echo "qualcommax set up nowifi successfully!"
 	fi
 fi
+
+#固化非敏感通用默认配置（仅全新刷机/恢复出厂首次启动执行）
+mkdir -p ./package/base-files/files/etc/uci-defaults
+cat << 'EOF' > ./package/base-files/files/etc/uci-defaults/99-homelab-defaults
+#!/bin/sh
+
+if uci -q get dropbear.@dropbear[0] >/dev/null; then
+	uci set dropbear.@dropbear[0].GatewayPorts='on'
+	uci commit dropbear
+fi
+
+if uci -q get upnpd.config >/dev/null; then
+	uci set upnpd.config.enabled='1'
+	uci commit upnpd
+fi
+
+if uci -q get ddns.global >/dev/null; then
+	uci set ddns.global.upd_privateip='1'
+	uci commit ddns
+fi
+
+if uci -q get dhcp.@dnsmasq[0] >/dev/null; then
+	uci set dhcp.@dnsmasq[0].rebind_protection='0'
+fi
+
+if uci -q get uhttpd.main >/dev/null; then
+	uci -q delete uhttpd.main.listen_https
+	uci add_list uhttpd.main.listen_https='0.0.0.0:443'
+	uci add_list uhttpd.main.listen_https='[::]:443'
+	uci set uhttpd.main.redirect_https='0'
+	uci commit uhttpd
+fi
+
+if uci -q get dhcp.lan >/dev/null; then
+	uci set dhcp.lan.ra='server'
+	uci set dhcp.lan.force='1'
+	uci set dhcp.lan.ra_default='2'
+	uci set dhcp.lan.max_preferred_lifetime='1800'
+	uci set dhcp.lan.max_valid_lifetime='3600'
+	uci -q delete dhcp.lan.ra_flags
+	uci add_list dhcp.lan.ra_flags='none'
+fi
+uci commit dhcp
+
+if uci -q get network.wan6 >/dev/null; then
+	uci set network.wan6.sourcefilter='0'
+	uci set network.wan6.sendclientid='hardware'
+	uci commit network
+fi
+
+i=0
+while uci -q get "firewall.@zone[$i]" >/dev/null; do
+	if [ "$(uci -q get "firewall.@zone[$i].name")" = "wan" ]; then
+		uci set "firewall.@zone[$i].masq6='1'"
+	fi
+	i=$((i + 1))
+done
+uci commit firewall
+
+if [ -f /etc/subconverter/pref.toml ]; then
+	sed -i 's/^enable_cache *= *.*/enable_cache = false/' /etc/subconverter/pref.toml
+fi
+
+exit 0
+EOF
+chmod +x ./package/base-files/files/etc/uci-defaults/99-homelab-defaults
