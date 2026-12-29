@@ -72,6 +72,7 @@ LAN_CIDR=''              # Keep CI build-time WRT_IP
 ENABLE_NTP_SERVER='0'
 ENABLE_UPNP='1'
 ENABLE_DDNS_PRIVATEIP='1'
+ENABLE_IPV6='1'
 THEME='argon'
 # ====================================
 
@@ -114,23 +115,31 @@ if [ -n "$LAN_CIDR" ]; then
     uci -q delete network.lan.ipaddr
     uci add_list "network.lan.ipaddr=$LAN_CIDR" || exit 1
 fi
-uci set "$wan_zone.masq6=1" || exit 1
-uci set 'network.wan6.sourcefilter=0' || exit 1
-uci set 'network.wan6.sendclientid=hardware' || exit 1
-ula_now="$(uci -q get network.globals.ula_prefix)"
-if [ -z "$ula_now" ] || [ "$ula_now" = 'auto' ]; then
-    uci set "network.globals.ula_prefix=$(hexdump -vn 5 -e '"fd" 1/1 "%02x:" 2/2 "%x:"' /dev/urandom):/48" || exit 1
-fi
-
 uci set 'dhcp.@dnsmasq[0].rebind_protection=0' || exit 1
-uci set 'dhcp.lan.ra=server' || exit 1
-uci set 'dhcp.lan.ra_slaac=1' || exit 1
-uci set 'dhcp.lan.force=1' || exit 1
-uci set 'dhcp.lan.ra_default=2' || exit 1
-uci set 'dhcp.lan.max_preferred_lifetime=1800' || exit 1
-uci set 'dhcp.lan.max_valid_lifetime=3600' || exit 1
-uci -q delete dhcp.lan.ra_flags
-uci add_list 'dhcp.lan.ra_flags=none' || exit 1
+if [ "$ENABLE_IPV6" = '1' ]; then
+    uci set "$wan_zone.masq6=1" || exit 1
+    uci set 'network.wan6.sourcefilter=0' || exit 1
+    uci set 'network.wan6.sendclientid=hardware' || exit 1
+    ula_now="$(uci -q get network.globals.ula_prefix)"
+    if [ -z "$ula_now" ] || [ "$ula_now" = 'auto' ]; then
+        uci set "network.globals.ula_prefix=$(hexdump -vn 5 -e '"fd" 1/1 "%02x:" 2/2 "%x:"' /dev/urandom):/48" || exit 1
+    fi
+    uci set 'dhcp.lan.ra=server' || exit 1
+    uci set 'dhcp.lan.ra_slaac=1' || exit 1
+    uci set 'dhcp.lan.force=1' || exit 1
+    uci set 'dhcp.lan.ra_default=2' || exit 1
+    uci set 'dhcp.lan.max_preferred_lifetime=1800' || exit 1
+    uci set 'dhcp.lan.max_valid_lifetime=3600' || exit 1
+    uci -q delete dhcp.lan.ra_flags
+    uci add_list 'dhcp.lan.ra_flags=none' || exit 1
+else
+    uci set 'network.wan6.auto=0' || exit 1
+    uci -q delete network.lan.ip6assign || true
+    uci -q delete network.globals.ula_prefix || true
+    uci set 'dhcp.lan.ra=disabled' || exit 1
+    uci set 'dhcp.lan.dhcpv6=disabled' || exit 1
+    uci set 'dhcp.lan.ndp=disabled' || exit 1
+fi
 
 uci -q delete dropbear.@dropbear[0].DirectInterface
 uci set 'dropbear.@dropbear[0].GatewayPorts=on' || exit 1
@@ -150,6 +159,33 @@ fi
 if [ "$ENABLE_DDNS_PRIVATEIP" = '1' ] && uci -q get ddns.global >/dev/null; then
     uci set 'ddns.global.upd_privateip=1' || exit 1
     uci commit ddns || exit 1
+fi
+if uci -q get bitsrunlogin-go.config >/dev/null; then
+    uci set 'bitsrunlogin-go.config.domain=10.0.0.55' || exit 1
+    uci -q delete bitsrunlogin-go.config.usertype || true
+    uci set 'bitsrunlogin-go.config.duration=60' || exit 1
+    uci commit bitsrunlogin-go || exit 1
+fi
+if [ "$ENABLE_IPV6" = '1' ] && uci -q get openclash.config >/dev/null; then
+    uci set 'openclash.config.ipv6_dns=1' || exit 1
+    uci set 'openclash.config.fakeip_range6=0' || exit 1
+    uci commit openclash || exit 1
+fi
+if [ "$ENABLE_IPV6" = '1' ]; then
+    cat <<'EOF_WAN6' > /etc/hotplug.d/iface/99-wan6-retry || exit 1
+#!/bin/sh
+[ "$ACTION" = "ifup" ] && [ "$INTERFACE" = "wan" ] || exit 0
+(
+    sleep 8
+    ifstatus wan6 | grep -q '"up": true' || {
+        logger -t wan6-retry 'wan6 not up after wan ifup, triggering ifup wan6'
+        ifup wan6
+    }
+) &
+EOF_WAN6
+    chmod +x /etc/hotplug.d/iface/99-wan6-retry || exit 1
+    grep -qxF '/etc/hotplug.d/iface/99-wan6-retry' /etc/sysupgrade.conf 2>/dev/null \
+        || echo '/etc/hotplug.d/iface/99-wan6-retry' >> /etc/sysupgrade.conf || exit 1
 fi
 if [ -x /etc/init.d/qemu-ga ]; then
     /etc/init.d/qemu-ga enable || exit 1
